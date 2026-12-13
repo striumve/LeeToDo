@@ -1,19 +1,19 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:padding="10dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card">
-    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:padding="8dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card">
+    <LinearLayout android:id="@+id/todo_column" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="34dp">
             <TextView android:id="@+id/todo_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:text="Todo" android:textStyle="bold" android:textSize="16sp" android:textColor="#166650"/>
             <TextView android:id="@+id/todo_add" android:layout_width="42dp" android:layout_height="match_parent" android:gravity="center" android:text="＋" android:textSize="22sp" android:textColor="#166650" android:contentDescription="添加待办"/>
         </LinearLayout>
-        <ListView android:id="@+id/todo_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="vertical" android:divider="@null" android:dividerHeight="0dp"/>
-        <TextView android:id="@+id/todo_empty" android:text="暂无任务" android:visibility="gone" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center" android:textColor="#647970"/>
+        <ListView android:id="@+id/todo_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="vertical" android:divider="@null" android:dividerHeight="0dp"/>
+        <TextView android:id="@+id/todo_empty" android:text="暂无任务" android:visibility="gone" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center" android:textColor="#647970"/>
     </LinearLayout>
     <TextView android:layout_width="1dp" android:layout_height="match_parent" android:background="#D9E5DB"/>
-    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
+    <LinearLayout android:id="@+id/ddl_column" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="34dp">
             <TextView android:id="@+id/ddl_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:text="DDL" android:textStyle="bold" android:textSize="16sp" android:textColor="#9B562B"/>
             <TextView android:id="@+id/ddl_add" android:layout_width="42dp" android:layout_height="match_parent" android:gravity="center" android:text="＋" android:textSize="22sp" android:textColor="#9B562B" android:contentDescription="添加DDL"/>
         </LinearLayout>
-        <ListView android:id="@+id/ddl_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="vertical" android:divider="@null" android:dividerHeight="0dp"/>
-        <TextView android:id="@+id/ddl_empty" android:text="暂无任务" android:visibility="gone" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center" android:textColor="#647970"/>
+        <ListView android:id="@+id/ddl_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="vertical" android:divider="@null" android:dividerHeight="0dp"/>
+        <TextView android:id="@+id/ddl_empty" android:text="暂无任务" android:visibility="gone" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center" android:textColor="#647970"/>
     </LinearLayout>
 </LinearLayout>

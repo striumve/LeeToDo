@@ -9,6 +9,7 @@ function launch(t){
   const read=file=>fs.readFileSync('web/'+file,'utf8')
   const dom=new JSDOM(read('index.html'),{url:'https://app.leetodo.local/',runScripts:'outside-only'})
   const w=dom.window
+  w.scrollTo=()=>{}
   t.after(()=>w.close())
   const $=id=>w.document.getElementById(id)
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
@@ -44,7 +45,7 @@ test('widget edits reach a running page without cloud, including on focus and be
 test('manual order, selection, delete cancellation, completed tasks and search scope',t=>{
   const {w,$,phone,local}=launch(t)
   $('manage').click()
-  $('rows').querySelectorAll('.move')[1].click()
+  $('rows').querySelector('.grip').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown'}))
   assert.equal(phone.mode,'manual')
   assert.deepEqual(phone.order,['b','a'])
   $('search').value='Alpha'
@@ -70,4 +71,18 @@ test('cloud settings are outside the three main tabs',t=>{
   assert.equal($('options').open,true)
   $('cloud').click()
   assert.equal($('settings').open,true)
+})
+test('widget opens the requested column and search/selection stay scoped',t=>{
+  const {w,$,phone}=launch(t)
+  phone.rows.push({...task('c','Deadline'),due:Date.now()})
+  w.refreshNative()
+  assert.equal($('rows').children.length,2)
+  phone.takePage=()=>1
+  w.refreshNative()
+  assert.equal($('rows').children.length,1)
+  assert.match($('rows').textContent,/Deadline/)
+  $('manage').click();$('selectAll').click();$('completeMany').click()
+  assert.deepEqual(phone.rows.map(t=>t.done),[false,false,true])
+  phone.takePage=()=>0;w.refreshNative()
+  assert.equal($('done').children.length,0)
 })

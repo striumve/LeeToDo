@@ -1,6 +1,14 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {merge,elapsed,ordered,dateOnly,deadline}=require('../web/core')
+test('drag inserts across multiple rows without shifting hidden tasks',()=>{
+  const {moveInOrder}=require('../web/core')
+  const items=['a','hidden','b','c'].map(id=>({id}))
+  const group=items.filter(x=>x.id!=='hidden')
+  assert.deepEqual(moveInOrder(items,'a','c',group),['b','hidden','c','a'])
+  assert.deepEqual(moveInOrder(items,'c','a',group),['c','hidden','a','b'])
+  assert.deepEqual(ordered(items,'manual',['b','c','a']).map(t=>t.id),['hidden','b','c','a'])
+})
 test('date-only deadlines stay valid through the final minute, including leap days',()=>{
   for(const [date,next] of [['2026-12-31','2027-01-01'],['2028-02-29','2028-03-01']]){
     const end=deadline(date)

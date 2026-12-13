@@ -44,7 +44,7 @@ final class Store {
         JSONArray items=read(c);
         for(int i=0;i<items.length();i++){
             JSONObject t=items.getJSONObject(i);
-            if(id.equals(t.getString("id"))&&t.getLong("updated")==version&&!t.getBoolean("deleted")&&!t.getBoolean("done")){
+            if(t.getString("id").equals(id)&&t.getLong("updated")==version&&!t.getBoolean("deleted")&&!t.getBoolean("done")){
                 t.put("done",true).put("updated",Math.max(System.currentTimeMillis(),version+1))
                     .put("device",UUID.randomUUID().toString());
                 commit(c,items);
@@ -60,8 +60,10 @@ final class Store {
             .put("updated",System.currentTimeMillis()).put("device",UUID.randomUUID().toString()));
         commit(c,items);
     }
-    private static void commit(Context c,JSONArray items){
-        prefs(c).edit().putString("tasks",items.toString()).apply();
+    private static void commit(Context c,JSONArray items)throws JSONException{
+        // Finish the local write before the widget action exits or any job is submitted.
+        if(!prefs(c).edit().putString("tasks",items.toString()).commit())
+            throw new JSONException("Local write failed");
         Widget.refresh(c);
         WidgetSync.schedule(c);
     }

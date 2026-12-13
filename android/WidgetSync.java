@@ -7,9 +7,13 @@ import org.json.*;
 public class WidgetSync extends JobService {
     static void schedule(Context c){
         if(Store.prefs(c).getString("pair","").isEmpty())return;
-        JobInfo job=new JobInfo.Builder(41,new ComponentName(c,WidgetSync.class))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build();
-        c.getSystemService(JobScheduler.class).schedule(job);
+        try{
+            JobInfo job=new JobInfo.Builder(41,new ComponentName(c,WidgetSync.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build();
+            c.getSystemService(JobScheduler.class).schedule(job);
+        }catch(RuntimeException blocked){
+            android.util.Log.w("LeeToDo","Background sync unavailable, will sync on resume",blocked);
+        }
     }
     public boolean onStartJob(JobParameters params){
         new Thread(()->{

@@ -9,7 +9,7 @@ $dir=".build/apk-"+[guid]::NewGuid().ToString("N")
 New-Item -ItemType Directory -Force "$dir/classes","$dir/gen",dist | Out-Null
 Invoke-Checked "$Tools/aapt2.exe" compile --dir android/res -o "$dir/res.zip"
 Invoke-Checked "$Tools/aapt2.exe" link -o "$dir/app.apk" --manifest android/AndroidManifest.xml -I $AndroidJar --java "$dir/gen" -A web "$dir/res.zip"
-Invoke-Checked "$Jdk/bin/javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$Tools/core-lambda-stubs.jar;$AndroidJar" -d "$dir/classes" android/Main.java android/Widget.java android/WidgetRows.java android/Store.java android/WidgetSync.java android/QuickAdd.java "$dir/gen/io/striumve/leetodo/R.java"
+Invoke-Checked "$Jdk/bin/javac.exe" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$Tools/core-lambda-stubs.jar;$AndroidJar" -d "$dir/classes" android/Main.java android/Widget.java android/WidgetAction.java android/WidgetRows.java android/Store.java android/WidgetSync.java android/QuickAdd.java "$dir/gen/io/striumve/leetodo/R.java"
 Invoke-Checked "$Jdk/bin/jar.exe" cf "$dir/app.jar" -C "$dir/classes" .
 Invoke-Checked "$Jdk/bin/java.exe" -cp "$Tools/lib/d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $AndroidJar --output $dir "$dir/app.jar"
 Invoke-Checked "$Jdk/bin/jar.exe" uf "$dir/app.apk" -C $dir classes.dex

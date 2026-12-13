@@ -16,10 +16,21 @@ import org.json.*;
 import java.nio.charset.StandardCharsets;
 
 public class Main extends Activity {
+    private volatile int requestedPage=-1;
+    private void readPage(Intent intent){
+        if("show.ddl".equals(intent.getAction()))requestedPage=1;
+        if("show.todo".equals(intent.getAction()))requestedPage=0;
+    }
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        readPage(intent);
+        notifyPage();
+    }
     private WebView view;
     private static final String HOME="https://app.leetodo.local/";
     public void onCreate(Bundle state){
         super.onCreate(state);
+        if(state==null)readPage(getIntent());
         view=new WebView(this);
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(0xfff7f8f5);
@@ -91,6 +102,11 @@ public class Main extends Activity {
         if(focused&&view!=null)notifyPage();
     }
     public class Bridge {
+        @JavascriptInterface public int takePage(){
+            int page=requestedPage;
+            requestedPage=-1;
+            return page;
+        }
         @JavascriptInterface public void sortTasks(String mode,String order){
             SharedPreferences p=Store.prefs(Main.this);
             if(mode.equals(p.getString("sort","due"))&&order.equals(p.getString("order","[]")))return;

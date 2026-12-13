@@ -14,17 +14,21 @@ function ordered(items,mode='due',order=[]) {
   const ranks=new Map(order.map((id,i)=>[id,i]))
   return items.filter(t=>!t.deleted).sort((a,b)=>{
     let diff=0
-    if(mode==='manual')diff=(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity)
+    if(mode==='manual')diff=(ranks.get(a.id)??-1)-(ranks.get(b.id)??-1)
     if(mode==='title')diff=a.title.localeCompare(b.title,'zh-CN')
     if(mode==='due')diff=(a.due || Infinity)-(b.due || Infinity)
     return diff||b.updated-a.updated
   })
 }
-function moveInOrder(items,id,other){
+function moveInOrder(items,id,other,group=items){
   const ids=items.map(t=>t.id)
-  const a=ids.indexOf(id),b=ids.indexOf(other)
-  if(a>=0&&b>=0)[ids[a],ids[b]]=[ids[b],ids[a]]
-  return ids
+  const moving=group.map(t=>t.id)
+  const slots=new Set(moving)
+  const a=moving.indexOf(id),b=moving.indexOf(other)
+  if(a<0||b<0)return ids
+  moving.splice(b,0,moving.splice(a,1)[0])
+  let i=0
+  return ids.map(key=>slots.has(key)?moving[i++]:key)
 }
 function batchUpdate(tasks,selected,remove,device,now){
   return tasks.map(t=>{

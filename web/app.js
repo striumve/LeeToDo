@@ -23,8 +23,17 @@ function pullNative(){
   localStorage.tasks=JSON.stringify(tasks)
   return true
 }
+function consumePage(){
+  const target=window.Lee?.takePage?.()
+  if(target!==0&&target!==1)return false
+  page=target;managing=false;selected.clear();$('search').value=''
+  window.scrollTo(0,0)
+  return true
+}
 window.refreshNative=()=>{
-  if(pullNative()){render();schedule()}
+  const changed=pullNative()
+  if(consumePage()||changed)render()
+  if(changed)schedule()
 }
 function saveOrder(){
   localStorage.sort=$('sort').value
@@ -98,11 +107,13 @@ $('editForm').onsubmit=e=>{
   const due=deadline($('due').value,$('timed').checked?$('clock').value:'')
   if(!title)return $('title').focus()
   if(!Number.isFinite(due)||(page===1&&!editing&&!due)||due<0||due>253402300799999)return alert('请设置有效的截止时间')
+  const target=due?1:0
   if(editing){
     if(!tasks.includes(editing))return alert('此任务已在其他设备上修改，请关闭后重新打开')
     change(editing,{title,note,due})
   } else add(title,note,due)
   $('editor').close()
+  if(page!==target){page=target;$('search').value='';render()}
 }
 $('del').onclick=()=>{
   if(!tasks.includes(editing))return alert('任务已变更，请重新打开')
@@ -112,7 +123,11 @@ $('del').onclick=()=>{
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 const pages=[...document.querySelectorAll('[data-page]')]
-pages.forEach((b,i)=>b.onclick=()=>{page=i;managing=false;selected.clear();$('search').value='';render()})
+pages.forEach((b,i)=>b.onclick=()=>{
+  page=i;managing=false;selected.clear();$('search').value=''
+  window.scrollTo(0,0);render()
+  animateIn($(page===2?'focus':'list'))
+})
 $('search').oninput=()=>{selected.clear();render()}
 $('sort').onchange=()=>{
   if($('sort').value==='manual'){
@@ -139,18 +154,80 @@ function applyBatch(remove){
 }
 $('deleteMany').onclick=()=>applyBatch(true)
 $('completeMany').onclick=()=>applyBatch(false)
-function moveTask(t,other){
-  order=moveInOrder(ordered(tasks,$('sort').value,order),t.id,other.id)
+function animateIn(el){
+  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    el.animate?.([{opacity:.4,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+}
+function moveTask(t,other,group){
+  order=moveInOrder(ordered(tasks,$('sort').value,order),t.id,other.id,group)
   $('sort').value='manual';saveOrder();render()
 }
+let dragging=false
+function dragHandle(row,group,i){
+  const grip=document.createElement('button')
+  grip.className='grip';grip.title='拖动排序'
+  grip.setAttribute('aria-label','拖动排序 '+group[i].title)
+  grip.onkeydown=e=>{
+    const step=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0
+    if(!step||!group[i+step])return
+    e.preventDefault()
+    const parent=row.parentElement
+    moveTask(group[i],group[i+step],group)
+    parent.children[i+step].querySelector('.grip').focus()
+  }
+  grip.onpointerdown=e=>{
+    if(dragging||e.button!==0||!e.isPrimary)return
+    e.preventDefault()
+    grip.setPointerCapture(e.pointerId)
+    dragging=true
+    const rows=[...row.parentElement.children]
+    const rects=rows.map(r=>r.getBoundingClientRect())
+    const startY=e.clientY,scroll=window.scrollY
+    const gap=rects[1].top-rects[0].bottom
+    let target=i,y=startY,frame
+    row.classList.add('dragging')
+    function draw(){
+      const edge=window.innerWidth<=740?134:55
+      const speed=y<85?-Math.min(15,(85-y)/3):y>innerHeight-edge?Math.min(15,(y-innerHeight+edge)/3):0
+      if(speed)window.scrollBy(0,speed)
+      const dy=y-startY+window.scrollY-scroll
+      row.style.transform='translateY('+dy+'px)'
+      const center=rects[i].top+rects[i].height/2+dy
+      target=i
+      rects.forEach((r,j)=>{
+        if(j<i&&center<r.top+r.height/2)target=Math.min(target,j)
+        if(j>i&&center>r.top+r.height/2)target=j
+      })
+      rows.forEach((r,j)=>{
+        if(j===i)return
+        const shift=j>=target&&j<i?1:j<=target&&j>i?-1:0
+        r.style.transform='translateY('+shift*(rects[i].height+gap)+'px)'
+      })
+      frame=requestAnimationFrame(draw)
+    }
+    function finish(ev){
+      if(!dragging||ev.pointerId!==e.pointerId)return
+      cancelAnimationFrame(frame)
+      dragging=false
+      grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null
+      if(ev.type==='pointerup'&&i!==target)moveTask(group[i],group[target],group)
+      else render()
+    }
+    grip.onpointermove=ev=>{if(ev.pointerId===e.pointerId)y=ev.clientY}
+    grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=finish
+    draw()
+  }
+  row.append(grip)
+}
 function render(){
+  if(dragging)return
   const now=new Date()
   $('date').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})
   pages.forEach((b,i)=>b.classList.toggle('active',i===page))
   $('heading').textContent=['我的清单','截止日期','专注时光'][page]
   $('list').hidden=page===2;$('focus').hidden=page!==2;$('progress').hidden=page===2
   if(page===2){$('summary').textContent='一次只做一件事';return}
-  const all=ordered(tasks,$('sort').value,order).filter(t=>!page||t.due)
+  const all=ordered(tasks,$('sort').value,order).filter(t=>Boolean(t.due)===(page===1))
   const pending=all.filter(t=>!t.done),late=pending.filter(t=>t.due&&t.due<now)
   $('summary').textContent=pending.length+' 项待完成　'+(late.length?late.length+' 项逾期':'已完成 '+(all.length-pending.length)+' 项')
   $('progress').value=all.length?1-pending.length/all.length:0
@@ -171,6 +248,7 @@ function render(){
   $('deleteMany').disabled=!selected.size
   $('completeMany').disabled=!visible.some(t=>selected.has(t.id)&&!t.done)
   if(managing)$('finished').open=true
+  const existing=new Set([...document.querySelectorAll('.row')].map(r=>r.dataset.id))
   $('rows').replaceChildren();$('done').replaceChildren()
   $('finished').hidden=n===visible.length
   $('count').textContent='已完成 · '+(visible.length-n)
@@ -205,17 +283,10 @@ function render(){
       if(late)tag.className='late'
       tag.onclick=btn.onclick;row.append(tag)
     }
-    if(managing&&group.length>1){
-      for(const delta of [-1,1]){
-        const arrow=document.createElement('button')
-        arrow.className='move';arrow.textContent=delta<0?'↑':'↓'
-        arrow.title=delta<0?'上移':'下移'
-        arrow.disabled=!group[i+delta]
-        arrow.onclick=()=>moveTask(t,group[i+delta])
-        row.append(arrow)
-      }
-    }
+    if(managing&&group.length>1)dragHandle(row,group,i)
+    row.dataset.id=t.id
     $(t.done?'done':'rows').append(row)
+    if(existing.size&&!existing.has(t.id)&&!managing)animateIn(row)
   }
 }
 
@@ -297,7 +368,7 @@ function tick(){
   if(start||!$('hint').textContent)$('hint').textContent=mode?'保持应用在前台以接收结束提示':'专注 25 分钟 · 休息 5 分钟'
 }
 $('focus').addEventListener('click',()=>{$('hint').textContent='';tick()})
-pullNative();render();widget();saveOrder();tick();sync()
+pullNative();consumePage();render();widget();saveOrder();tick();sync()
 window.addEventListener('focus',window.refreshNative)
 setInterval(tick,300)
 setInterval(()=>{render();sync()},30000)
