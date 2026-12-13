@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>LeeToDo</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<aside><strong><i>✓</i> LeeToDo</strong><nav>
+<button data-page="0"><svg><path d="M3 5l2 2 4-4M12 6h9M3 13l2 2 4-4M12 14h9M4 21h17"/></svg>我的清单</button>
+<button data-page="1"><svg><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/></svg>截止日期</button>
+<button data-page="2"><svg><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 6V2m0 12 3-4m3-2 2-2"/></svg>专注</button>
+<button id="cloud"><svg><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></svg><span id="status">云同步</span></button>
+</nav></aside>
+<main>
+<header><div id="date"></div><h1 id="heading"></h1><div id="summary"></div><progress id="progress" value="0" max="1"></progress></header>
+<section id="list">
+<form id="quick"><span>＋</span><input id="draft" maxlength="200" placeholder="添加待办，按回车保存" aria-label="快速添加"><button type="button" id="detail" title="添加截止时间和备注">设日期</button><button class="green">添加</button></form>
+<div class="bar"><b id="label"></b><input type="search" id="search" placeholder="搜索清单" aria-label="搜索清单"></div>
+<div id="rows"></div><details id="finished"><summary id="count"></summary><div id="done"></div></details>
+</section>
+<section id="focus" hidden>
+<div id="tabs"><button>番茄钟</button><button>正计时</button><button>倒计时</button></div>
+<div id="ring"><div><small id="phase"></small><output id="digits"></output></div></div>
+<label id="custom">时长（分钟）<input type="number" id="minutes" min="1" max="720" value="30"></label>
+<div class="actions"><button id="reset">重置</button><button id="go" class="green">开始</button></div>
+<p id="hint"></p></section>
+</main>
+<dialog id="editor"><form id="editForm"><h2 id="editTitle"></h2>
+<label>任务<input id="title" maxlength="200" required></label>
+<label>截止时间<input id="due" type="datetime-local"></label>
+<label>备注<textarea rows="3" id="note" maxlength="2000"></textarea></label>
+<div class="actions"><button type="button" id="del">删除</button><button type="button" data-close>取消</button><button class="green">保存</button></div>
+</form></dialog>
+<dialog id="settings"><form id="pairForm"><h2>云同步</h2>
+<p>粘贴服务器 data/pair.txt 中的配对信息。连接后会合并本机和云端清单，同一任务以最后修改为准。</p>
+<label>配对信息<input type="password" id="pair" autocomplete="off" placeholder="https://地址:端口|指纹|密钥"></label>
+<p id="message"></p><div class="actions"><button type="button" id="unlink">断开</button><button type="button" data-close>关闭</button><button class="green">立即同步</button></div>
+</form></dialog>
+<script src="core.js"></script><script src="app.js"></script></body></html>

@@ -1,0 +1,13 @@
+.build/
+dist/
+bin/
+obj/
+*.pfx
+*.jks
+*.keystore
+*.env
+*.secret
+data/
+.vs/
+*.user
+

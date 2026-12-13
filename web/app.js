@@ -1,0 +1,206 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const pad=n=>String(n).padStart(2,'0')
+const timeText=d=>pad(d.getHours())+':'+pad(d.getMinutes())
+const day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+function uuid(){
+  if(crypto.randomUUID)return crypto.randomUUID()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+    const n=crypto.getRandomValues(new Uint8Array(1))[0]&15
+    return (c==='x'?n:(n&3)|8).toString(16)
+  })
+}
+const device=localStorage.device ||= uuid()
+let tasks=JSON.parse(localStorage.tasks||'[]'),page=0,editing=null,busy=false
+function native(msg){
+  const data=JSON.stringify(msg)
+  if(window.Lee) Lee.send(data)
+  else if(window.chrome?.webview) chrome.webview.postMessage(data)
+  else if(msg.action==='sync') reply(null)
+}
+function widget(){
+  const list=ordered(tasks).filter(t=>!t.done)
+  const preview=list.slice(0,6)
+  const plain=list.find(t=>!t.due)
+  if(plain&&preview.length===6&&!preview.includes(plain))preview[5]=plain
+  native({action:'widget',rows:preview.map(t=>{
+    const d=new Date(t.due)
+    return (t.due?day(d).slice(5)+' '+timeText(d):'待办')+'   '+t.title
+  }),total:list.length})
+}
+function save(sync=true){
+  localStorage.tasks=JSON.stringify(tasks)
+  render();widget()
+  if(sync) schedule()
+}
+function change(item,patch){
+  const next={...item,...patch,device,updated:Math.max(Date.now(),item.updated+1)}
+  tasks=merge(tasks,[next]);save()
+}
+function openEditor(item){
+  editing=item
+  $('editTitle').textContent=item?'编辑任务':'添加任务'
+  $('title').value=item?.title || $('draft').value
+  $('note').value=item?.note||''
+  const d=new Date(item?.due||Date.now()+3600000)
+  $('due').value=(!item||item.due)?day(d)+'T'+timeText(d):''
+  $('del').hidden=!item
+  $('editor').showModal()
+}
+$('detail').onclick=()=>openEditor()
+$('quick').onsubmit=e=>{
+  e.preventDefault()
+  const title=$('draft').value.trim()
+  if(!title)return $('draft').focus()
+  if(page===1)return openEditor()
+  add(title,'',0)
+}
+function add(title,note,due){
+  change({id:uuid(),updated:0,done:false,deleted:false},{title,note,due})
+  $('draft').value='';$('search').value='';render()
+}
+$('editForm').onsubmit=e=>{
+  e.preventDefault()
+  const title=$('title').value.trim(), note=$('note').value.trim()
+  const due=$('due').value?new Date($('due').value).getTime():0
+  if(!title)return $('title').focus()
+  if((page===1&&!editing&&!due)||due<0||due>253402300799999)return alert('请设置有效的截止时间')
+  if(editing){
+    if(!tasks.includes(editing))return alert('此任务已在其他设备上修改，请关闭后重新打开')
+    change(editing,{title,note,due})
+  } else add(title,note,due)
+  $('editor').close()
+}
+$('del').onclick=()=>{
+  if(!tasks.includes(editing))return alert('任务已变更，请重新打开')
+  if(confirm('确定删除这条任务？')){
+    change(editing,{deleted:true,title:'',note:'',due:0});$('editor').close()
+  }
+}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+const pages=[...document.querySelectorAll('[data-page]')]
+pages.forEach((b,i)=>b.onclick=()=>{page=i;$('search').value='';render()})
+$('search').oninput=render
+function render(){
+  const now=new Date()
+  $('date').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})
+  pages.forEach((b,i)=>b.classList.toggle('active',i===page))
+  $('heading').textContent=['我的清单','截止日期','专注时光'][page]
+  $('list').hidden=page===2;$('focus').hidden=page!==2;$('progress').hidden=page===2
+  if(page===2){$('summary').textContent='一次只做一件事';return}
+  const all=ordered(tasks).filter(t=>!page||t.due)
+  const pending=all.filter(t=>!t.done),late=pending.filter(t=>t.due&&t.due<now)
+  $('summary').textContent=pending.length+' 项待完成　'+(late.length?late.length+' 项逾期':'已完成 '+(all.length-pending.length)+' 项')
+  $('progress').value=all.length?1-pending.length/all.length:0
+  $('draft').placeholder=page?'添加有截止日期的任务':'添加待办，按回车保存'
+  const q=$('search').value.trim().toLowerCase()
+  const visible=all.filter(t=>(t.title+' '+t.note).toLowerCase().includes(q))
+  const n=visible.filter(t=>!t.done).length
+  $('label').textContent=(page?'按截止时间排序':'待完成')+' · '+n
+  $('rows').replaceChildren();$('done').replaceChildren()
+  $('finished').hidden=n===visible.length
+  $('count').textContent='已完成 · '+(visible.length-n)
+  if(!n){
+    const empty=document.createElement('div');empty.className='empty'
+    empty.textContent=q?'没有匹配的待办':page?'暂无待处理的截止日期':all.length?'全部完成了！':'在上方添加第一条待办'
+    $('rows').append(empty)
+  }
+  for(const t of visible){
+    const row=document.createElement('div');row.className='row'
+    const check=document.createElement('input');check.type='checkbox';check.checked=t.done
+    check.setAttribute('aria-label','完成 '+t.title)
+    check.onchange=()=>change(t,{done:check.checked})
+    const btn=document.createElement('button');btn.textContent=t.title;btn.onclick=()=>openEditor(t)
+    if(t.note){const note=document.createElement('small');note.textContent=t.note;btn.append(note)}
+    row.append(check,btn)
+    if(t.due){
+      const tag=document.createElement('time'),d=new Date(t.due)
+      const late=!t.done&&d<now
+      tag.textContent=(late?'逾期 · ':'')+(day(d)===day(now)?'今天':day(d).slice(d.getFullYear()===now.getFullYear()?5:0))+' '+timeText(d)
+      if(late)tag.className='late'
+      tag.onclick=btn.onclick;row.append(tag)
+    }
+    $(t.done?'done':'rows').append(row)
+  }
+}
+
+let timeout,queued=false
+function schedule(){clearTimeout(timeout);timeout=setTimeout(sync,600)}
+function sync(){
+  if(!localStorage.pair)return
+  if(busy){queued=true;return}
+  busy=true;$('status').textContent='同步中';$('message').textContent='正在连接…'
+  native({action:'sync',pair:localStorage.pair,tasks})
+}
+function reply(remote){
+  if(!busy)return
+  busy=false
+  if(Array.isArray(remote)){
+    const merged=merge(tasks,remote)
+    if(JSON.stringify(tasks)!==JSON.stringify(merged)){tasks=merged;save(false)}
+    $('status').textContent='已同步';$('message').textContent='上次同步 '+timeText(new Date())
+  }else{
+    $('status').textContent='同步失败';$('message').textContent='请检查网络、端口、配对信息和系统时间。任务已保存在本机。'
+  }
+  if(queued){queued=false;schedule()}
+}
+window.chrome?.webview?.addEventListener('message',e=>reply(e.data))
+$('cloud').onclick=()=>{$('pair').value=localStorage.pair||'';$('settings').showModal()}
+$('pairForm').onsubmit=e=>{
+  e.preventDefault()
+  if(busy)return
+  const value=$('pair').value.trim()
+  if(!/^https:\/\/[\w.-]+:\d{1,5}\|[a-f\d]{64}\|[a-f\d]{48}$/i.test(value)){
+    $('message').textContent='请粘贴完整配对信息';return
+  }
+  localStorage.pair=value;sync()
+}
+$('unlink').onclick=()=>{
+  if(busy)return
+  delete localStorage.pair;$('pair').value='';$('status').textContent='云同步';$('message').textContent='已断开，保留本机清单'
+}
+
+let timer=JSON.parse(localStorage.timer||'null')||{mode:0,start:0,spent:0,rest:false,minutes:30}
+const tabs=[...$('tabs').children]
+$('minutes').value=timer.minutes
+function saveTimer(){localStorage.timer=JSON.stringify(timer);tick()}
+function reset(mode,rest=false){
+  Object.assign(timer,{mode,rest,spent:0,start:0});saveTimer()
+}
+tabs.forEach((b,i)=>b.onclick=()=>{
+  if(timer.mode!==i&&(!timer.start||confirm('结束当前计时并切换模式？'))) reset(i)
+})
+$('minutes').onchange=()=>{
+  timer.minutes=Math.max(1,Math.min(720,Math.round(+$('minutes').value)||30))
+  $('minutes').value=timer.minutes;saveTimer()
+}
+$('reset').onclick=()=>reset(timer.mode)
+$('go').onclick=()=>{
+  if(timer.start){timer.spent=elapsed(timer,Date.now());timer.start=0}
+  else timer.start=Date.now()
+  saveTimer()
+}
+function tick(){
+  const {mode,start,spent,rest,minutes}=timer
+  const total=(mode===2?minutes:rest?5:25)*60000
+  const used=elapsed(timer,Date.now())
+  if(mode!==1&&used>=total){
+    reset(mode,mode===0&&!rest)
+    native({action:'bell'})
+    $('hint').textContent=mode===2?'倒计时结束':rest?'休息结束，开始下一轮吧':'专注完成，可以开始休息了'
+    return
+  }
+  const s=mode===1?Math.floor(used/1000):Math.ceil((total-used)/1000)
+  $('digits').textContent=(s>=3600?pad(Math.floor(s/3600))+':':'')+pad(Math.floor(s/60)%60)+':'+pad(s%60)
+  $('ring').style.setProperty('--angle',100*(mode===1?used%60000/60000:1-used/total)+'%')
+  $('phase').textContent=mode===1?'正计时':mode===2?'倒计时':rest?'短休息':'专注'
+  $('go').textContent=start?'暂停':spent?'继续':'开始'
+  $('custom').hidden=mode!==2;$('minutes').disabled=!!(spent||start)
+  tabs.forEach((b,i)=>b.classList.toggle('active',mode===i))
+  if(start||!$('hint').textContent)$('hint').textContent=mode?'保持应用在前台以接收结束提示':'专注 25 分钟 · 休息 5 分钟'
+}
+$('focus').addEventListener('click',()=>{$('hint').textContent='';tick()})
+render();widget();tick();sync()
+setInterval(tick,300)
+setInterval(()=>{render();sync()},30000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();render();sync()}})
