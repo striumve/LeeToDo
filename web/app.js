@@ -19,14 +19,13 @@ function native(msg){
   else if(msg.action==='sync') reply(null)
 }
 function widget(){
-  const list=ordered(tasks).filter(t=>!t.done)
-  const preview=list.slice(0,6)
-  const plain=list.find(t=>!t.due)
-  if(plain&&preview.length===6&&!preview.includes(plain))preview[5]=plain
-  native({action:'widget',rows:preview.map(t=>{
-    const d=new Date(t.due)
-    return (t.due?day(d).slice(5)+' '+timeText(d):'待办')+'   '+t.title
-  }),total:list.length})
+  if(!window.Lee)return
+  const extra=JSON.parse(Lee.exchange(JSON.stringify(tasks),localStorage.pair||''))
+  if(extra.length){
+    tasks=merge(tasks,extra)
+    localStorage.tasks=JSON.stringify(tasks)
+    render()
+  }
 }
 function save(sync=true){
   localStorage.tasks=JSON.stringify(tasks)
@@ -37,13 +36,23 @@ function change(item,patch){
   const next={...item,...patch,device,updated:Math.max(Date.now(),item.updated+1)}
   tasks=merge(tasks,[next]);save()
 }
+function precision(){
+  $('timed').disabled=!$('due').value
+  if($('timed').disabled)$('timed').checked=false
+  $('clockField').hidden=!$('timed').checked
+  $('clock').required=$('timed').checked
+}
+$('timed').onchange=$('due').onchange=precision
 function openEditor(item){
   editing=item
   $('editTitle').textContent=item?'编辑任务':'添加任务'
   $('title').value=item?.title || $('draft').value
   $('note').value=item?.note||''
-  const d=new Date(item?.due||Date.now()+3600000)
-  $('due').value=(!item||item.due)?day(d)+'T'+timeText(d):''
+  const d=new Date(item?.due||Date.now())
+  $('due').value=(!item||item.due)?day(d):''
+  $('timed').checked=!!item?.due&&!dateOnly(item.due)
+  $('clock').value=$('timed').checked?timeText(d):'18:00'
+  precision()
   $('del').hidden=!item
   $('editor').showModal()
 }
@@ -62,9 +71,9 @@ function add(title,note,due){
 $('editForm').onsubmit=e=>{
   e.preventDefault()
   const title=$('title').value.trim(), note=$('note').value.trim()
-  const due=$('due').value?new Date($('due').value).getTime():0
+  const due=deadline($('due').value,$('timed').checked?$('clock').value:'')
   if(!title)return $('title').focus()
-  if((page===1&&!editing&&!due)||due<0||due>253402300799999)return alert('请设置有效的截止时间')
+  if(!Number.isFinite(due)||(page===1&&!editing&&!due)||due<0||due>253402300799999)return alert('请设置有效的截止时间')
   if(editing){
     if(!tasks.includes(editing))return alert('此任务已在其他设备上修改，请关闭后重新打开')
     change(editing,{title,note,due})
@@ -116,7 +125,7 @@ function render(){
     if(t.due){
       const tag=document.createElement('time'),d=new Date(t.due)
       const late=!t.done&&d<now
-      tag.textContent=(late?'逾期 · ':'')+(day(d)===day(now)?'今天':day(d).slice(d.getFullYear()===now.getFullYear()?5:0))+' '+timeText(d)
+      tag.textContent=(late?'逾期 · ':'')+(day(d)===day(now)?'今天':day(d).slice(d.getFullYear()===now.getFullYear()?5:0))+(dateOnly(t.due)?'':' '+timeText(d))
       if(late)tag.className='late'
       tag.onclick=btn.onclick;row.append(tag)
     }
@@ -153,11 +162,11 @@ $('pairForm').onsubmit=e=>{
   if(!/^https:\/\/[\w.-]+:\d{1,5}\|[a-f\d]{64}\|[a-f\d]{48}$/i.test(value)){
     $('message').textContent='请粘贴完整配对信息';return
   }
-  localStorage.pair=value;sync()
+  localStorage.pair=value;widget();sync()
 }
 $('unlink').onclick=()=>{
   if(busy)return
-  delete localStorage.pair;$('pair').value='';$('status').textContent='云同步';$('message').textContent='已断开，保留本机清单'
+  delete localStorage.pair;widget();$('pair').value='';$('status').textContent='云同步';$('message').textContent='已断开，保留本机清单'
 }
 
 let timer=JSON.parse(localStorage.timer||'null')||{mode:0,start:0,spent:0,rest:false,minutes:30}
@@ -203,4 +212,4 @@ $('focus').addEventListener('click',()=>{$('hint').textContent='';tick()})
 render();widget();tick();sync()
 setInterval(tick,300)
 setInterval(()=>{render();sync()},30000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();render();sync()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){widget();tick();render();sync()}})

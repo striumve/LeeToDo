@@ -25,7 +25,9 @@
 </main>
 <dialog id="editor"><form id="editForm"><h2 id="editTitle"></h2>
 <label>任务<input id="title" maxlength="200" required></label>
-<label>截止时间<input id="due" type="datetime-local"></label>
+<label>截止日期（留空为普通待办）<input id="due" type="date" min="1970-01-02" max="9999-12-30"></label>
+<label class="precision"><input id="timed" type="checkbox">指定具体时间</label>
+<label id="clockField" hidden>截止时间<input id="clock" type="time"></label>
 <label>备注<textarea rows="3" id="note" maxlength="2000"></textarea></label>
 <div class="actions"><button type="button" id="del">删除</button><button type="button" data-close>取消</button><button class="green">保存</button></div>
 </form></dialog>

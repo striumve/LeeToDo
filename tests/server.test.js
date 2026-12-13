@@ -40,13 +40,15 @@ test('isolated TLS server: auth, offline merge, deletion and restart',async()=>{
     }
     assert.equal(await send([],'wrong'),401)
     const a={id:randomUUID(),title:'数学',note:'',due:0,done:false,deleted:false,updated:1,device:'a'}
-    const b={...a,id:randomUUID(),title:'英语',device:'b'}
+    const b={...a,id:randomUUID(),title:'英语',device:'b',due:require('../web/core').deadline('2026-12-27')}
     assert.deepEqual(await send([a]),[a])
     assert.equal((await send([b])).length,2)
     await send([{...a,updated:2,deleted:true}])
     await stop()
     fs.unlinkSync(dir+'/data/pair.txt')
     await start()
-    assert.equal((await send([a])).find(t=>t.id===a.id).deleted,true)
+    const restored=await send([a])
+    assert.equal(restored.find(t=>t.id===a.id).deleted,true)
+    assert.deepEqual(restored.find(t=>t.id===b.id),b)
   }finally{await stop()}
 })

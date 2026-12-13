@@ -1,9 +1,19 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:orientation="vertical" android:padding="16dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card">
-<TextView android:id="@+id/heading" android:textColor="#166650" android:textSize="17sp" android:textStyle="bold" android:text="LeeToDo" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-<TextView android:id="@+id/task0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
-<TextView android:id="@+id/task1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
-<TextView android:id="@+id/task2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
-<TextView android:id="@+id/task3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
-<TextView android:id="@+id/task4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
-<TextView android:id="@+id/task5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="end" android:textColor="#163931" android:textSize="14sp"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:padding="10dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card">
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
+            <TextView android:id="@+id/todo_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:text="Todo" android:textStyle="bold" android:textSize="16sp" android:textColor="#166650"/>
+            <TextView android:id="@+id/todo_add" android:layout_width="42dp" android:layout_height="match_parent" android:gravity="center" android:text="＋" android:textSize="22sp" android:textColor="#166650" android:contentDescription="添加待办"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/todo_rows" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <TextView android:id="@+id/todo_page" android:layout_width="match_parent" android:layout_height="32dp" android:textSize="12sp" android:textColor="#49685B" android:gravity="center"/>
+    </LinearLayout>
+    <TextView android:layout_width="1dp" android:layout_height="match_parent" android:background="#D9E5DB"/>
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
+            <TextView android:id="@+id/ddl_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:text="DDL" android:textStyle="bold" android:textSize="16sp" android:textColor="#9B562B"/>
+            <TextView android:id="@+id/ddl_add" android:layout_width="42dp" android:layout_height="match_parent" android:gravity="center" android:text="＋" android:textSize="22sp" android:textColor="#9B562B" android:contentDescription="添加DDL"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ddl_rows" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <TextView android:id="@+id/ddl_page" android:layout_width="match_parent" android:layout_height="32dp" android:textSize="12sp" android:textColor="#49685B" android:gravity="center"/>
+    </LinearLayout>
 </LinearLayout>

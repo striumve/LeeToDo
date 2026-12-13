@@ -1,6 +1,8 @@
 package io.striumve.leetodo;
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.*;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import android.media.*;
 import android.content.*;
@@ -19,12 +21,29 @@ public class Main extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         view=new WebView(this);
-        setContentView(view);
-        view.setOnApplyWindowInsetsListener((v,insets)->{
-            v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-            return insets;
-        });
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(0xfff7f8f5);
+        root.addView(view,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()
+                    |WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }else{
+            getWindow().setStatusBarColor(0xfff7f8f5);
+            getWindow().setNavigationBarColor(0xfff7f8f5);
+        }
+        setContentView(root);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(light,light);
+            root.requestApplyInsets();
+        }else{
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
@@ -49,15 +68,19 @@ public class Main extends Activity {
         view.addJavascriptInterface(new Bridge(),"Lee");
         view.loadUrl(HOME+"index.html");
     }
+    protected void onResume(){
+        super.onResume();
+        view.evaluateJavascript("if(typeof widget==='function'){widget();sync()}",null);
+    }
     public class Bridge {
+        @JavascriptInterface public String exchange(String tasks,String pair){
+            try{return Store.exchange(Main.this,new JSONArray(tasks),pair);}
+            catch(JSONException e){return "[]";}
+        }
         @JavascriptInterface public void send(String text){
             try {
                 JSONObject data=new JSONObject(text);
                 switch(data.getString("action")){
-                    case "widget":
-                        getSharedPreferences("widget",0).edit().putString("list",text).apply();
-                        Widget.refresh(Main.this);
-                        break;
                     case "bell":
                         Ringtone sound=RingtoneManager.getRingtone(Main.this,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
                         if(sound!=null)sound.play();
