@@ -67,12 +67,39 @@ public class Main extends Activity {
         });
         view.addJavascriptInterface(new Bridge(),"Lee");
         view.loadUrl(HOME+"index.html");
+        Widget.refresh(this);
+    }
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,key)->{
+        if("tasks".equals(key))notifyPage();
+    };
+    private void notifyPage(){
+        view.post(()->{
+            if(!isDestroyed())view.evaluateJavascript("window.refreshNative?.()",null);
+        });
     }
     protected void onResume(){
         super.onResume();
-        view.evaluateJavascript("if(typeof widget==='function'){widget();sync()}",null);
+        Store.prefs(this).registerOnSharedPreferenceChangeListener(listener);
+        notifyPage();
+    }
+    protected void onPause(){
+        Store.prefs(this).unregisterOnSharedPreferenceChangeListener(listener);
+        super.onPause();
+    }
+    public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused&&view!=null)notifyPage();
     }
     public class Bridge {
+        @JavascriptInterface public void sortTasks(String mode,String order){
+            SharedPreferences p=Store.prefs(Main.this);
+            if(mode.equals(p.getString("sort","due"))&&order.equals(p.getString("order","[]")))return;
+            p.edit().putString("sort",mode).putString("order",order).apply();
+            Widget.refresh(Main.this);
+        }
+        @JavascriptInterface public String snapshot(){
+            return Store.prefs(Main.this).getString("tasks","[]");
+        }
         @JavascriptInterface public String exchange(String tasks,String pair){
             try{return Store.exchange(Main.this,new JSONArray(tasks),pair);}
             catch(JSONException e){return "[]";}

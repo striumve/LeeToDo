@@ -12,6 +12,25 @@ function uuid(){
 }
 const device=localStorage.device ||= uuid()
 let tasks=JSON.parse(localStorage.tasks||'[]'),page=0,editing=null,busy=false
+let managing=false,order=JSON.parse(localStorage.order||'[]'),shown=[]
+const selected=new Set()
+$('sort').value=localStorage.sort||'due'
+function pullNative(){
+  if(!window.Lee)return false
+  const next=merge(tasks,JSON.parse(Lee.snapshot()))
+  if(next.length===tasks.length&&next.every((t,i)=>t===tasks[i]))return false
+  tasks=next
+  localStorage.tasks=JSON.stringify(tasks)
+  return true
+}
+window.refreshNative=()=>{
+  if(pullNative()){render();schedule()}
+}
+function saveOrder(){
+  localStorage.sort=$('sort').value
+  localStorage.order=JSON.stringify(order)
+  window.Lee?.sortTasks(localStorage.sort,localStorage.order)
+}
 function native(msg){
   const data=JSON.stringify(msg)
   if(window.Lee) Lee.send(data)
@@ -33,6 +52,11 @@ function save(sync=true){
   if(sync) schedule()
 }
 function change(item,patch){
+  if(pullNative()&&item.updated&&!tasks.includes(item)){
+    render();schedule()
+    alert('任务已更新，请重试')
+    return
+  }
   const next={...item,...patch,device,updated:Math.max(Date.now(),item.updated+1)}
   tasks=merge(tasks,[next]);save()
 }
@@ -88,8 +112,37 @@ $('del').onclick=()=>{
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 const pages=[...document.querySelectorAll('[data-page]')]
-pages.forEach((b,i)=>b.onclick=()=>{page=i;$('search').value='';render()})
-$('search').oninput=render
+pages.forEach((b,i)=>b.onclick=()=>{page=i;managing=false;selected.clear();$('search').value='';render()})
+$('search').oninput=()=>{selected.clear();render()}
+$('sort').onchange=()=>{
+  if($('sort').value==='manual'){
+    if(!order.length)order=ordered(tasks,localStorage.sort||'due').map(t=>t.id)
+    managing=true
+  }
+  saveOrder();render()
+}
+$('manage').onclick=()=>{managing=!managing;selected.clear();render()}
+$('selectAll').onclick=()=>{
+  if(selected.size===shown.length)selected.clear()
+  else shown.forEach(t=>selected.add(t.id))
+  render()
+}
+function applyBatch(remove){
+  if(!selected.size)return
+  if(pullNative()){
+    selected.clear();render();schedule()
+    return alert('清单已更新，请重新选择')
+  }
+  if(remove&&!confirm('确定删除选中的 '+selected.size+' 项任务？同步后其他设备也会删除。'))return
+  tasks=batchUpdate(tasks,selected,remove,device,Date.now())
+  selected.clear();managing=false;save()
+}
+$('deleteMany').onclick=()=>applyBatch(true)
+$('completeMany').onclick=()=>applyBatch(false)
+function moveTask(t,other){
+  order=moveInOrder(ordered(tasks,$('sort').value,order),t.id,other.id)
+  $('sort').value='manual';saveOrder();render()
+}
 function render(){
   const now=new Date()
   $('date').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})
@@ -97,7 +150,7 @@ function render(){
   $('heading').textContent=['我的清单','截止日期','专注时光'][page]
   $('list').hidden=page===2;$('focus').hidden=page!==2;$('progress').hidden=page===2
   if(page===2){$('summary').textContent='一次只做一件事';return}
-  const all=ordered(tasks).filter(t=>!page||t.due)
+  const all=ordered(tasks,$('sort').value,order).filter(t=>!page||t.due)
   const pending=all.filter(t=>!t.done),late=pending.filter(t=>t.due&&t.due<now)
   $('summary').textContent=pending.length+' 项待完成　'+(late.length?late.length+' 项逾期':'已完成 '+(all.length-pending.length)+' 项')
   $('progress').value=all.length?1-pending.length/all.length:0
@@ -105,7 +158,19 @@ function render(){
   const q=$('search').value.trim().toLowerCase()
   const visible=all.filter(t=>(t.title+' '+t.note).toLowerCase().includes(q))
   const n=visible.filter(t=>!t.done).length
-  $('label').textContent=(page?'按截止时间排序':'待完成')+' · '+n
+  $('label').textContent='待完成 · '+n
+  $('manage').textContent=managing?'退出':'管理'
+  $('batch').hidden=!managing
+  $('quick').hidden=managing
+  shown=visible
+  const ids=new Set(visible.map(t=>t.id))
+  for(const id of selected)if(!ids.has(id))selected.delete(id)
+  $('selected').textContent='已选 '+selected.size
+  $('selectAll').textContent=selected.size&&selected.size===visible.length?'取消全选':'全选'
+  $('selectAll').disabled=!visible.length
+  $('deleteMany').disabled=!selected.size
+  $('completeMany').disabled=!visible.some(t=>selected.has(t.id)&&!t.done)
+  if(managing)$('finished').open=true
   $('rows').replaceChildren();$('done').replaceChildren()
   $('finished').hidden=n===visible.length
   $('count').textContent='已完成 · '+(visible.length-n)
@@ -114,7 +179,8 @@ function render(){
     empty.textContent=q?'没有匹配的待办':page?'暂无待处理的截止日期':all.length?'全部完成了！':'在上方添加第一条待办'
     $('rows').append(empty)
   }
-  for(const t of visible){
+  const groups=[visible.filter(t=>!t.done),visible.filter(t=>t.done)]
+  for(const group of groups)for(const [i,t] of group.entries()){
     const row=document.createElement('div');row.className='row'
     const check=document.createElement('input');check.type='checkbox';check.checked=t.done
     check.setAttribute('aria-label','完成 '+t.title)
@@ -122,12 +188,32 @@ function render(){
     const btn=document.createElement('button');btn.textContent=t.title;btn.onclick=()=>openEditor(t)
     if(t.note){const note=document.createElement('small');note.textContent=t.note;btn.append(note)}
     row.append(check,btn)
+    if(managing){
+      row.classList.toggle('picked',selected.has(t.id))
+      check.checked=selected.has(t.id)
+      check.setAttribute('aria-label','选择 '+t.title)
+      check.onchange=btn.onclick=()=>{
+        if(selected.has(t.id))selected.delete(t.id)
+        else selected.add(t.id)
+        render()
+      }
+    }
     if(t.due){
       const tag=document.createElement('time'),d=new Date(t.due)
       const late=!t.done&&d<now
       tag.textContent=(late?'逾期 · ':'')+(day(d)===day(now)?'今天':day(d).slice(d.getFullYear()===now.getFullYear()?5:0))+(dateOnly(t.due)?'':' '+timeText(d))
       if(late)tag.className='late'
       tag.onclick=btn.onclick;row.append(tag)
+    }
+    if(managing&&group.length>1){
+      for(const delta of [-1,1]){
+        const arrow=document.createElement('button')
+        arrow.className='move';arrow.textContent=delta<0?'↑':'↓'
+        arrow.title=delta<0?'上移':'下移'
+        arrow.disabled=!group[i+delta]
+        arrow.onclick=()=>moveTask(t,group[i+delta])
+        row.append(arrow)
+      }
     }
     $(t.done?'done':'rows').append(row)
   }
@@ -136,6 +222,7 @@ function render(){
 let timeout,queued=false
 function schedule(){clearTimeout(timeout);timeout=setTimeout(sync,600)}
 function sync(){
+  if(pullNative())render()
   if(!localStorage.pair)return
   if(busy){queued=true;return}
   busy=true;$('status').textContent='同步中';$('message').textContent='正在连接…'
@@ -154,7 +241,8 @@ function reply(remote){
   if(queued){queued=false;schedule()}
 }
 window.chrome?.webview?.addEventListener('message',e=>reply(e.data))
-$('cloud').onclick=()=>{$('pair').value=localStorage.pair||'';$('settings').showModal()}
+$('more').onclick=()=>$('options').showModal()
+$('cloud').onclick=()=>{$('options').close();$('pair').value=localStorage.pair||'';$('settings').showModal()}
 $('pairForm').onsubmit=e=>{
   e.preventDefault()
   if(busy)return
@@ -166,7 +254,7 @@ $('pairForm').onsubmit=e=>{
 }
 $('unlink').onclick=()=>{
   if(busy)return
-  delete localStorage.pair;widget();$('pair').value='';$('status').textContent='云同步';$('message').textContent='已断开，保留本机清单'
+  delete localStorage.pair;widget();$('pair').value='';$('status').textContent='未连接';$('message').textContent='已断开，保留本机清单'
 }
 
 let timer=JSON.parse(localStorage.timer||'null')||{mode:0,start:0,spent:0,rest:false,minutes:30}
@@ -209,7 +297,8 @@ function tick(){
   if(start||!$('hint').textContent)$('hint').textContent=mode?'保持应用在前台以接收结束提示':'专注 25 分钟 · 休息 5 分钟'
 }
 $('focus').addEventListener('click',()=>{$('hint').textContent='';tick()})
-render();widget();tick();sync()
+pullNative();render();widget();saveOrder();tick();sync()
+window.addEventListener('focus',window.refreshNative)
 setInterval(tick,300)
 setInterval(()=>{render();sync()},30000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){widget();tick();render();sync()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sync();render()}})

@@ -10,9 +10,28 @@ function merge(left,right) {
 function elapsed(timer,now) {
   return timer.spent+(timer.start ? Math.max(0,now-timer.start) : 0)
 }
-function ordered(items) {
-  return items.filter(t=>!t.deleted).sort((a,b)=>
-    (a.due || Infinity)-(b.due || Infinity) || b.updated-a.updated)
+function ordered(items,mode='due',order=[]) {
+  const ranks=new Map(order.map((id,i)=>[id,i]))
+  return items.filter(t=>!t.deleted).sort((a,b)=>{
+    let diff=0
+    if(mode==='manual')diff=(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity)
+    if(mode==='title')diff=a.title.localeCompare(b.title,'zh-CN')
+    if(mode==='due')diff=(a.due || Infinity)-(b.due || Infinity)
+    return diff||b.updated-a.updated
+  })
+}
+function moveInOrder(items,id,other){
+  const ids=items.map(t=>t.id)
+  const a=ids.indexOf(id),b=ids.indexOf(other)
+  if(a>=0&&b>=0)[ids[a],ids[b]]=[ids[b],ids[a]]
+  return ids
+}
+function batchUpdate(tasks,selected,remove,device,now){
+  return tasks.map(t=>{
+    if(t.deleted||!selected.has(t.id)||(!remove&&t.done))return t
+    const patch=remove?{deleted:true,title:'',note:'',due:0}:{done:true}
+    return {...t,...patch,updated:Math.max(now,t.updated+1),device}
+  })
 }
 // Minute deadlines always have zero seconds. The final millisecond marks a whole day
 // while keeping the existing server's numeric due field and chronological order.
@@ -21,4 +40,4 @@ function deadline(date,time='') {
   if(!date)return 0
   return new Date(date+'T'+(time||'23:59:59.999')).getTime()
 }
-if(typeof module!=='undefined') module.exports={merge,elapsed,ordered,dateOnly,deadline}
+if(typeof module!=='undefined') module.exports={merge,elapsed,ordered,dateOnly,deadline,moveInOrder,batchUpdate}

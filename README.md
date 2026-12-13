@@ -6,7 +6,9 @@
 
 - Windows x64 上完整解压 LeeToDo-Windows-x64.zip，运行 LeeToDo.exe。需要 Microsoft Edge WebView2 Runtime。用户资料保存在本机 LocalAppData 下的 LeeToDo 目录。
 - Android 8.0 及以上手机、平板安装 LeeToDo.apk，使用较新版本的系统 WebView。旧版用户直接覆盖安装并打开一次应用，保留本机任务。长按桌面空白处，在小组件或插件列表中找到 LeeToDo 并拖到桌面。默认申请 4×4，实际尺寸取决于桌面网格，可长按调整。
-- 小组件左列 Todo 显示普通待办，右列 DDL 按截止时间排列，每列四项，可独立循环翻页。点圆圈完成，点标题打开应用，点列头的「＋」在桌面弹窗添加。操作先保存到手机，已配对时请求系统后台同步。若系统限制后台任务，打开应用后会再次同步。
+- 小组件左列 Todo 紧凑显示普通待办，右列 DDL 显示任务和截止日期。在各列上下滑动可独立浏览。点圆圈完成，点列标题打开应用，点列头的「＋」在桌面弹窗添加。应用会直接读取手机上的小组件改动，无需连接服务器。已配对时还会请求系统后台同步，若系统限制后台任务，打开应用后会再次同步。
+- 点「管理」选择任务，可批量完成或确认后批量删除。全选范围包括当前搜索结果中的已完成任务。点上下箭头可调整同组任务的先后顺序。排序菜单提供截止优先、最近修改、按名称和手动排序。排序仅在当前设备保存，手机小组件沿用手机端的排序。
+- 在「我的清单」或「截止日期」右上角点「•••」，打开设置后选择「云同步」。手机和电脑可继续使用原有的同步服务。
 - 设置日期默认按当天结束计算，勾选「指定具体时间」可精确到分钟。原有午夜任务保留 00:00。按天的截止日期用创建时本地日期的最后一毫秒保存，切换时区后按同一时刻换算。两端更新至 1.1 即可，服务端无需升级。
 - 在「我的清单」直接添加待办。点「设日期」可加时间和备注。点任务文字可修改或删除，勾选后可在「已完成」中恢复。设置时间的任务自动进入「截止日期」。
 - 番茄钟每轮专注 25 分钟，休息 5 分钟，手动开始下一阶段。正计时和 1–720 分钟倒计时支持暂停、继续、重置。进度按设备时间恢复，结束音请保持应用在前台并开启声音。专注进度只保存在当前设备。
@@ -31,7 +33,8 @@ dotnet publish windows -c Release -r win-x64 --self-contained -o dist/Windows
 dotnet publish server -c Release -r win-x64 --self-contained -o dist/Server
 ./build-android.ps1 -Jdk $env:JAVA_HOME -Tools "$env:ANDROID_HOME\build-tools\35.0.0" -AndroidJar "$env:ANDROID_HOME\platforms\android-35\android.jar"
 dotnet build server
-node --test tests/core.test.js tests/server.test.js
+npm install --prefix .build/ui-test --ignore-scripts jsdom@26
+node --test tests/core.test.js tests/server.test.js tests/ui.test.js
 ```
 
 Android 脚本首次生成 .build/LeeToDo.jks 和 .build/signing.secret。请单独安全备份这两个文件，以后使用同一签名升级。发布时不要打包 .build、运行过的服务目录或任何个人数据。

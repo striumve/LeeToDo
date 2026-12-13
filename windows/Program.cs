@@ -13,6 +13,7 @@ static class Program {
         using var single = new Mutex(true, @"Local\LeeToDo-Desktop", out bool first);
         if(!first)return;
         var form = new Form {Text="LeeToDo",StartPosition=FormStartPosition.CenterScreen};
+        form.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         var scale=form.DeviceDpi/96.0;
         var area=Screen.PrimaryScreen.WorkingArea;
         form.MinimumSize=new Size((int)(370*scale),(int)(480*scale));

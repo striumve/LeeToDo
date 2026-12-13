@@ -61,7 +61,7 @@ final class Store {
         commit(c,items);
     }
     private static void commit(Context c,JSONArray items){
-        prefs(c).edit().putString("tasks",items.toString()).putInt("todoPage",0).putInt("ddlPage",0).apply();
+        prefs(c).edit().putString("tasks",items.toString()).apply();
         Widget.refresh(c);
         WidgetSync.schedule(c);
     }
